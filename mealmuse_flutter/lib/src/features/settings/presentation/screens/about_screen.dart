@@ -1,7 +1,6 @@
 import "package:material_ui/material_ui.dart";
 import 'package:meal_muse/src/core/constants/spacing.dart';
 
-
 import '../../../../core/constants/constants.dart';
 
 class AboutScreen extends StatelessWidget {
