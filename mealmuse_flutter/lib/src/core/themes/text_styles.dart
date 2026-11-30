@@ -59,6 +59,6 @@ class DarkAppTextStyles {
   // 14px Metadata/Labels
   static final TextStyle labelMuted = GoogleFonts.plusJakartaSans(
     fontSize: 14,
-    color: DarkAppColors.outlineVariant,
+    color: DarkAppColors.onSurfaceVariant,
   );
 }
