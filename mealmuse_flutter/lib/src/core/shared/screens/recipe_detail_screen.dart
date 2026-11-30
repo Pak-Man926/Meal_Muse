@@ -153,13 +153,9 @@ class RecipeDetailScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        height: 250,
+                        height: 300,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          // image: DecorationImage(
-                          //   image: NetworkImage(fullImageUrl),
-                          //   fit: BoxFit.cover,
-                          // ),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: ClipRRect(
