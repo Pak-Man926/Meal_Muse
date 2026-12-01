@@ -74,7 +74,10 @@ class CarouselSliderWidget extends StatelessWidget {
                         ),
                         Text(
                           item.description,
-                          style: theme.textTheme.labelMedium,
+                          style: theme.textTheme.labelMedium!.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 16,
+                          ),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           textScaleFactor: 1.0,
