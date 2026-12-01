@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:google_fonts/google_fonts.dart";
 import "package:meal_muse/src/core/themes/colors.dart";
 
@@ -59,6 +59,6 @@ class DarkAppTextStyles {
   // 14px Metadata/Labels
   static final TextStyle labelMuted = GoogleFonts.plusJakartaSans(
     fontSize: 14,
-    color: DarkAppColors.outlineVariant,
+    color: DarkAppColors.onSurfaceVariant,
   );
 }

@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:logger/logger.dart";
 import "package:meal_muse/src/core/constants/constants.dart";
@@ -153,13 +153,9 @@ class RecipeDetailScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        height: 250,
+                        height: 300,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          // image: DecorationImage(
-                          //   image: NetworkImage(fullImageUrl),
-                          //   fit: BoxFit.cover,
-                          // ),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: ClipRRect(

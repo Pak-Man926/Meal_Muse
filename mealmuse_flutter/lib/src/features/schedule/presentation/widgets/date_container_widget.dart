@@ -1,11 +1,16 @@
-import 'package:flutter/material.dart';
+import "package:material_ui/material_ui.dart";
 import 'package:meal_muse/src/core/constants/spacing.dart';
 
 class DatePickerWidget extends StatelessWidget {
+  static const double horizontalPadding = 6.0;
+  static const double tileWidth = 65.0;
+  static const double itemExtent = tileWidth + (horizontalPadding * 2);
+
   final String day;
   final int date;
   final bool isActive; // Add this
   final VoidCallback? onTap;
+  final ValueChanged<bool>? onFocusChange;
   //final bool isSelected; // Optional callback for tap events
 
   const DatePickerWidget({
@@ -14,6 +19,7 @@ class DatePickerWidget extends StatelessWidget {
     required this.date,
     this.isActive = false, // Default to false
     this.onTap,
+    this.onFocusChange,
     //this.isSelected = false, // Default to false
   });
 
@@ -21,10 +27,13 @@ class DatePickerWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 10,
+      ),
       child: Container(
         height: 120,
-        width: 65, // Slightly narrowed for better fit
+        width: tileWidth, // Slightly narrowed for better fit
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(15),
           // Toggle background color based on isActive
@@ -47,6 +56,7 @@ class DatePickerWidget extends StatelessWidget {
         child: InkWell(
           // Use InkWell instead of FilledButton for cleaner styling
           onTap: onTap,
+          onFocusChange: onFocusChange,
           borderRadius: BorderRadius.circular(15),
           canRequestFocus: true,
           child: Column(

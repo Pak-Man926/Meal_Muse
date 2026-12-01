@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import "package:material_ui/material_ui.dart";
 import 'package:meal_muse/src/core/themes/colors.dart';
 import 'package:meal_muse/src/core/themes/text_styles.dart';
 
-class Theme {
+class AppTheme {
   static final saffronLightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
@@ -10,15 +10,22 @@ class Theme {
     scaffoldBackgroundColor: LightAppColors.surface,
     dividerColor: LightAppColors.glassBorder,
 
-    colorScheme: const ColorScheme.light(
-      primary: LightAppColors.primary,
-      surface: LightAppColors.surface,
-      onSurface: LightAppColors.charcoal,
-      onSurfaceVariant: LightAppColors.mutedText,
-      surfaceContainerLow: LightAppColors.bone,
-      surfaceContainerLowest:
-          LightAppColors.glassBorder, // Crucial for Search Bars/Cards
-    ),
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: LightAppColors.primary,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: LightAppColors.primary,
+          onPrimary: Colors.white,
+          surface: LightAppColors.surface,
+          onSurface: LightAppColors.charcoal,
+          onSurfaceVariant: LightAppColors.mutedText,
+          surfaceContainerLow: LightAppColors.bone,
+          surfaceContainer: LightAppColors.bone,
+          surfaceContainerLowest:
+              LightAppColors.glassBorder, // Crucial for Search Bars/Cards
+          outlineVariant: LightAppColors.glassBorder,
+        ),
 
     // Implementing the "No-Line" Rule for Inputs
     inputDecorationTheme: InputDecorationTheme(
@@ -41,7 +48,7 @@ class Theme {
     // Implementing the "Fill-Shift" Bottom Nav
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.transparent, // We'll use Glassmorphism in the UI
-      indicatorColor: LightAppColors.primary.withOpacity(0.2),
+      indicatorColor: LightAppColors.primary.withValues(alpha: 0.2),
     ),
   );
 
@@ -50,22 +57,36 @@ class Theme {
     brightness: Brightness.dark,
     primaryColor: DarkAppColors.primary,
     scaffoldBackgroundColor: DarkAppColors.surface,
-    dividerColor: DarkAppColors.glassBorder,
+    dividerColor: DarkAppColors.outlineVariant,
 
-    colorScheme: const ColorScheme.dark(
-      primary: DarkAppColors.primary,
-      surface: DarkAppColors.surface,
-      onSurface: DarkAppColors.onSurface,
-      onSurfaceVariant: DarkAppColors.onSurfaceVariant,
-      surfaceContainerLow: DarkAppColors.containerLow,
-      surfaceContainerLowest:
-          DarkAppColors.containerLowest, // Crucial for Search Bars/Cards
-    ),
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: DarkAppColors.primary,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: DarkAppColors.primary,
+          onPrimary: DarkAppColors.onPrimary,
+          primaryContainer: DarkAppColors.primaryContainer,
+          secondary: DarkAppColors.secondary,
+          tertiary: DarkAppColors.tertiary,
+          surface: DarkAppColors.surface,
+          surfaceBright: DarkAppColors.surfaceBright,
+          onSurface: DarkAppColors.onSurface,
+          onSurfaceVariant: DarkAppColors.onSurfaceVariant,
+          surfaceContainerLowest:
+              DarkAppColors.containerLowest, // Crucial for Search Bars/Cards
+          surfaceContainerLow: DarkAppColors.containerLow,
+          surfaceContainer: DarkAppColors.container,
+          surfaceContainerHigh: DarkAppColors.containerHigh,
+          surfaceContainerHighest: DarkAppColors.containerHighest,
+          outline: DarkAppColors.outline,
+          outlineVariant: DarkAppColors.outlineVariant,
+        ),
 
     // Implementing the "No-Line" Rule for Inputs
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: DarkAppColors.outline,
+      fillColor: DarkAppColors.containerLow,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8), // rounded-lg
@@ -83,7 +104,7 @@ class Theme {
     // Implementing the "Fill-Shift" Bottom Nav
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.transparent, // We'll use Glassmorphism in the UI
-      indicatorColor: DarkAppColors.primary.withOpacity(0.2),
+      indicatorColor: DarkAppColors.primary.withValues(alpha: 0.2),
     ),
   );
 }

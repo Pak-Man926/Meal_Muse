@@ -1,4 +1,4 @@
-import "package:flutter/material.dart" hide Theme;
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:meal_muse/src/core/shared/widgets/network_error_widget.dart";
 import "package:meal_muse/src/core/routes/routes.dart";
@@ -18,11 +18,16 @@ class MyApp extends ConsumerWidget {
       child: MaterialApp.router(
         routerConfig: router,
         debugShowCheckedModeBanner: false,
-        theme: Theme.saffronLightTheme,
-        darkTheme: Theme.saffronDarkTheme,
+        theme: AppTheme.saffronLightTheme,
+        darkTheme: AppTheme.saffronDarkTheme,
         themeMode: ref.watch(themeProvider),
         builder: (context, child) {
-          return GlobalNetworkObserver(child: child!);
+          // Bridge material_ui ThemeData/Localizations for third-party packages
+          // that still import package:flutter/material.dart.
+          // ignore: deprecated_member_use
+          return MaterialUiCompatibilityBridge(
+            child: GlobalNetworkObserver(child: child!),
+          );
         },
       ),
     );

@@ -1,5 +1,5 @@
-import "package:double_tap_to_exit/double_tap_to_exit.dart";
-import "package:flutter/material.dart";
+import "package:flutter/services.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "package:meal_muse/src/features/dashboard/presentation/widgets/navigation_bar.dart";
@@ -25,12 +25,14 @@ class DashboardScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      body: DoubleTapToExit(
+      body: _DoubleTapToExit(
         snackBar: SnackBar(
           backgroundColor: theme.colorScheme.primary,
           content: Text(
             "Press back again to exit",
-            style: theme.textTheme.labelSmall,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onPrimary,
+            ),
           ),
         ),
         child: SafeArea(top: false, bottom: true, child: pages[currentIndex]),
@@ -41,6 +43,39 @@ class DashboardScreen extends ConsumerWidget {
           ref.read(bottomNavProvider.notifier).setIndex(index);
         },
       ),
+    );
+  }
+}
+
+class _DoubleTapToExit extends StatefulWidget {
+  const _DoubleTapToExit({required this.child, required this.snackBar});
+
+  final Widget child;
+  final SnackBar snackBar;
+
+  @override
+  State<_DoubleTapToExit> createState() => _DoubleTapToExitState();
+}
+
+class _DoubleTapToExitState extends State<_DoubleTapToExit> {
+  DateTime? _lastBackPressTime;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) return;
+        final now = DateTime.now();
+        if (_lastBackPressTime == null ||
+            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
+          _lastBackPressTime = now;
+          ScaffoldMessenger.of(context).showSnackBar(widget.snackBar);
+          return;
+        }
+        SystemNavigator.pop();
+      },
+      child: widget.child,
     );
   }
 }

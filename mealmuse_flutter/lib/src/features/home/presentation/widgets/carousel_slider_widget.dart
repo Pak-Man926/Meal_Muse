@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:carousel_slider/carousel_slider.dart";
 import "package:meal_muse/src/core/constants/spacing.dart";
 
@@ -74,7 +74,10 @@ class CarouselSliderWidget extends StatelessWidget {
                         ),
                         Text(
                           item.description,
-                          style: theme.textTheme.labelMedium,
+                          style: theme.textTheme.labelMedium!.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 16,
+                          ),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           textScaleFactor: 1.0,
