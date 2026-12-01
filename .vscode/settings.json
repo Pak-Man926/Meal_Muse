@@ -1,4 +1,5 @@
 {
     "java.configuration.updateBuildConfiguration": "automatic",
-    "makefile.makefilePath": "mealmuse_flutter/Makefile"
+    "makefile.makefilePath": "mealmuse_flutter/Makefile",
+    "java.compile.nullAnalysis.mode": "automatic"
 }

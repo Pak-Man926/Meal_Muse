@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meal_muse/src/core/constants/spacing.dart';
 
 class EmptyScheduleView extends StatelessWidget {
-  const EmptyScheduleView({
-    super.key,
-  });
+  const EmptyScheduleView({super.key});
 
   @override
   Widget build(BuildContext context) {
