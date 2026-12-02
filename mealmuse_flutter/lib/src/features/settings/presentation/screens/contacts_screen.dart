@@ -9,6 +9,8 @@ class ContactsScreen extends StatelessWidget {
 
   final String githubUrl = "https://github.com/Pak-Man926";
   final String discordUrl = "https://discordapp.com/users/1034143939906773054";
+  final String whatsappUrl =
+      "https://wa.me/254715441689?text=Hi%2C%20I'd%20like%20some%20assistance%20with%20the%20Meal%20Muse%20App.";
 
   Future<void> _launchUrl(String urlString) async {
     final Uri url = Uri.parse(urlString);
@@ -116,6 +118,22 @@ class ContactsScreen extends StatelessWidget {
                   onTap: () {
                     // Handle Discord link tap
                     _launchUrl(discordUrl);
+                  },
+                ),
+                Spacing.vertical(5),
+                Divider(
+                  color: theme.colorScheme.onSurface.withOpacity(0.1),
+                  thickness: 2,
+                ),
+                ListTile(
+                  title: Text("Whatsapp", style: theme.textTheme.bodyLarge),
+                  trailing: Icon(
+                    PhosphorIcons.whatsappLogo,
+                    size: 28.0,
+                    color: theme.colorScheme.primary,
+                  ),
+                  onTap: () {
+                    _launchUrl(whatsappUrl);
                   },
                 ),
               ],
