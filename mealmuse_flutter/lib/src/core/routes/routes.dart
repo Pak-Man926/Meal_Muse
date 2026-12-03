@@ -13,6 +13,7 @@ import "package:meal_muse/src/features/recipes/presentation/screens/trending/tre
 import "package:meal_muse/src/features/settings/presentation/screens/contacts_screen.dart";
 import "package:meal_muse/src/features/settings/presentation/screens/settings_screen.dart";
 import "package:meal_muse/src/features/settings/presentation/screens/about_screen.dart";
+import "package:meal_muse/src/features/settings/presentation/screens/support_screen.dart";
 
 final router = GoRouter(
   initialLocation: "/",
@@ -21,6 +22,7 @@ final router = GoRouter(
     GoRoute(path: "/settings", builder: (context, state) => SettingsScreen()),
     GoRoute(path: "/about", builder: (context, state) => AboutScreen()),
     GoRoute(path: "/contacts", builder: (context, state) => ContactsScreen()),
+    GoRoute(path: "/support", builder: (context, state) => SupportScreen()),
     GoRoute(
       path: "/recipes/:id",
       builder: (context, state) {
