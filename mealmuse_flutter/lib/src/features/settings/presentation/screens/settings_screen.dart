@@ -183,7 +183,7 @@ final class SettingsScreen extends ConsumerWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 title: Text(
-                  "FAQs & Help Center",
+                  "About the Developer & Help Center",
                   style: theme.textTheme.bodyLarge,
                 ),
                 trailing: Icon(
@@ -218,6 +218,25 @@ final class SettingsScreen extends ConsumerWidget {
                 ),
                 onTap: () {
                   _launchUrl(privacyPolicyUrl);
+                },
+              ),
+              Divider(thickness: 0.1),
+              ListTile(
+                leading: Icon(
+                  Icons.coffee_rounded,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                title: Text(
+                  "Support the App",
+                  style: theme.textTheme.bodyLarge,
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                onTap: () {
+                  // Handle Support link tap
+                  context.push("/support");
                 },
               ),
               Spacing.vertical(40),
