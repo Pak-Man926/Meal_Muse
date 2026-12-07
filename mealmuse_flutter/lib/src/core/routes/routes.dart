@@ -1,4 +1,5 @@
 import "package:go_router/go_router.dart";
+import "package:meal_muse/src/features/app_update/presentation/screens/app_startup_gate.dart";
 import "package:meal_muse/src/features/dashboard/presentation/screens/dashboard_screen.dart";
 import "package:meal_muse/src/features/recipes/presentation/screens/baked/baked_recipe_list_screen.dart";
 import "package:meal_muse/src/features/recipes/presentation/screens/breakfast/breakfast_recipe_list_screen.dart";
@@ -18,7 +19,13 @@ import "package:meal_muse/src/features/settings/presentation/screens/support_scr
 final router = GoRouter(
   initialLocation: "/",
   routes: [
-    GoRoute(path: "/", builder: (context, state) => DashboardScreen()),
+    GoRoute(
+      path: "/",
+      builder: (context, state) => const AppStartupGate(
+        // TODO: Pass `onCheckUpdate` once GET /api/app-config is live.
+        child: DashboardScreen(),
+      ),
+    ),
     GoRoute(path: "/settings", builder: (context, state) => SettingsScreen()),
     GoRoute(path: "/about", builder: (context, state) => AboutScreen()),
     GoRoute(path: "/contacts", builder: (context, state) => ContactsScreen()),
