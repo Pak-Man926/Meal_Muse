@@ -156,33 +156,37 @@ void main() {
       ]);
     });
 
-    test('AppUpdate.fromJson handles null release_notes and nullable backend fields safely', () {
-      final parsed = AppUpdate.fromJson({
-        'platform': 'android',
-        'min_supported_version': '1.0.3',
-        'latest_version': '1.0.3',
-        'force_update_message': 'Please update from the Play Store.',
-        'optional_update_message': null,
-        'release_notes': null,
-        'store_url': 'https://play.google.com/store/apps/details?id=com.mealmuse.app',
-        'maintenance_mode': false,
-        'maintenance_message': null,
-        'update_status': 'force',
-        'force_update': true,
-        'optional_update': false,
-        'updated_at': '2026-12-16 18:03:00',
-        'server_time': '2026-12-16T18:03:00+03:00',
-      });
+    test(
+      'AppUpdate.fromJson handles null release_notes and nullable backend fields safely',
+      () {
+        final parsed = AppUpdate.fromJson({
+          'platform': 'android',
+          'min_supported_version': '1.0.3',
+          'latest_version': '1.0.3',
+          'force_update_message': 'Please update from the Play Store.',
+          'optional_update_message': null,
+          'release_notes': null,
+          'store_url':
+              'https://play.google.com/store/apps/details?id=com.mealmuse.app',
+          'maintenance_mode': false,
+          'maintenance_message': null,
+          'update_status': 'force',
+          'force_update': true,
+          'optional_update': false,
+          'updated_at': '2026-12-16 18:03:00',
+          'server_time': '2026-12-16T18:03:00+03:00',
+        });
 
-      expect(parsed.platform, 'android');
-      expect(parsed.releaseNotes, '');
-      expect(parsed.parsedReleaseNotes, isEmpty);
-      expect(parsed.forceUpdate, isTrue);
-      expect(
-        resolveAppUpdateDecision(config: parsed, currentVersion: '1.0.2'),
-        AppUpdateDecision.forced,
-      );
-    });
+        expect(parsed.platform, 'android');
+        expect(parsed.releaseNotes, '');
+        expect(parsed.parsedReleaseNotes, isEmpty);
+        expect(parsed.forceUpdate, isTrue);
+        expect(
+          resolveAppUpdateDecision(config: parsed, currentVersion: '1.0.2'),
+          AppUpdateDecision.forced,
+        );
+      },
+    );
   });
 
   group('UpdatePromptBottomSheet UI', () {
