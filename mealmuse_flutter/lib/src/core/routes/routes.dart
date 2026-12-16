@@ -21,10 +21,8 @@ final router = GoRouter(
   routes: [
     GoRoute(
       path: "/",
-      builder: (context, state) => const AppStartupGate(
-        // TODO: Pass `onCheckUpdate` once GET /api/app-config is live.
-        child: DashboardScreen(),
-      ),
+      builder: (context, state) =>
+          const AppStartupGate(child: DashboardScreen()),
     ),
     GoRoute(path: "/settings", builder: (context, state) => SettingsScreen()),
     GoRoute(path: "/about", builder: (context, state) => AboutScreen()),
