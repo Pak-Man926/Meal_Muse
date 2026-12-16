@@ -1,37 +1,42 @@
 import "package:logger/logger.dart";
 import "package:material_ui/material_ui.dart";
 import "package:meal_muse/src/core/constants/spacing.dart";
-import "package:meal_muse/src/features/app_update/domain/app_update_prompt_data.dart";
+import "package:meal_muse/src/features/app_update/domain/app_update_model.dart";
+import "package:meal_muse/src/features/app_update/presentation/providers/app_update_provider.dart";
 import "package:url_launcher/url_launcher.dart";
 
 final _logger = Logger();
 
 /// Presents [UpdatePromptBottomSheet] as a modal bottom sheet.
 ///
-/// - When `data.isOptional` is true, the sheet can be dismissed via drag, scrim tap,
-///   back button, or the "Maybe Later" action.
-/// - When `data.isForced` is true, dragging, scrim tap, and back navigation are blocked.
+/// - When `isForced` is false (optional update), the sheet can be dismissed via
+///   drag, scrim tap, back button, or the "Maybe Later" action.
+/// - When `isForced` is true, dragging, scrim tap, and back navigation are blocked.
 Future<void> showUpdatePromptBottomSheet(
   BuildContext context, {
-  required AppUpdatePromptData data,
+  required AppUpdate appUpdate,
+  required bool isForced,
+  String currentVersion = '',
   VoidCallback? onUpdate,
   VoidCallback? onLater,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    isDismissible: !data.isForced,
-    enableDrag: !data.isForced,
+    isDismissible: !isForced,
+    enableDrag: !isForced,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: data.isForced ? 0.65 : 0.45),
+    barrierColor: Colors.black.withValues(alpha: isForced ? 0.65 : 0.45),
     builder: (sheetContext) {
       return PopScope(
-        canPop: !data.isForced,
+        canPop: !isForced,
         child: UpdatePromptBottomSheet(
-          data: data,
+          appUpdate: appUpdate,
+          isForced: isForced,
+          currentVersion: currentVersion,
           onUpdate: onUpdate,
-          onLater: data.isForced
+          onLater: isForced
               ? null
               : () {
                   Navigator.of(sheetContext).pop();
@@ -45,20 +50,24 @@ Future<void> showUpdatePromptBottomSheet(
 
 /// Reusable bottom-sheet content for both optional and forced app updates.
 ///
-/// Styled to match Meal Muse's Saffron light & dark themes.
+/// Consumes [AppUpdate] directly and matches Meal Muse's Saffron light & dark themes.
 class UpdatePromptBottomSheet extends StatelessWidget {
-  final AppUpdatePromptData data;
+  final AppUpdate appUpdate;
+  final bool isForced;
+  final String currentVersion;
 
   /// Optional custom handler for "Update Now".
-  /// When omitted, tapping "Update Now" opens `data.storeUrl` externally if set.
+  /// When omitted, tapping "Update Now" opens `appUpdate.storeUrl` externally if set.
   final VoidCallback? onUpdate;
 
-  /// Handler for dismissing an optional update. Ignored when `data.isForced` is true.
+  /// Handler for dismissing an optional update. Ignored when [isForced] is true.
   final VoidCallback? onLater;
 
   const UpdatePromptBottomSheet({
     super.key,
-    required this.data,
+    required this.appUpdate,
+    required this.isForced,
+    this.currentVersion = '',
     this.onUpdate,
     this.onLater,
   });
@@ -69,8 +78,8 @@ class UpdatePromptBottomSheet extends StatelessWidget {
       return;
     }
 
-    final rawUrl = data.storeUrl?.trim();
-    if (rawUrl == null || rawUrl.isEmpty) {
+    final rawUrl = appUpdate.storeUrl.trim();
+    if (rawUrl.isEmpty) {
       _logger.w("UpdatePromptBottomSheet: No store_url provided.");
       return;
     }
@@ -101,8 +110,10 @@ class UpdatePromptBottomSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final isForced = data.isForced;
-    final releaseNotes = data.parsedReleaseNotes;
+    final releaseNotes = appUpdate.parsedReleaseNotes;
+    final normalizedCurrent =
+        normalizeSemVer(currentVersion) ?? currentVersion.trim();
+    final normalizedLatest = appUpdate.normalizedLatestVersion;
 
     final sheetBackground = isDark
         ? colorScheme.surfaceContainerLow
@@ -214,9 +225,8 @@ class UpdatePromptBottomSheet extends StatelessWidget {
 
               const Spacing.vertical(14),
 
-              // Version transition pill (e.g. v1.0.2 -> v1.1.0)
-              if (data.normalizedCurrentVersion.isNotEmpty &&
-                  data.normalizedLatestVersion.isNotEmpty) ...[
+              // Version transition pill (e.g. v1.0.2 -> v1.1.0, or v1.1.0 if current is empty)
+              if (normalizedLatest.isNotEmpty) ...[
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Container(
@@ -236,22 +246,24 @@ class UpdatePromptBottomSheet extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          "v${data.normalizedCurrentVersion}",
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                        if (normalizedCurrent.isNotEmpty) ...[
+                          Text(
+                            "v$normalizedCurrent",
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 14,
-                            color: colorScheme.primary,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 14,
+                              color: colorScheme.primary,
+                            ),
                           ),
-                        ),
+                        ],
                         Text(
-                          "v${data.normalizedLatestVersion}",
+                          "v$normalizedLatest",
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: colorScheme.primary,
@@ -266,7 +278,7 @@ class UpdatePromptBottomSheet extends StatelessWidget {
 
               // Prompt message from API (or fallback)
               Text(
-                data.effectiveMessage,
+                appUpdate.effectiveMessage(isForced: isForced),
                 style: theme.textTheme.bodyLarge?.copyWith(
                   fontSize: 15,
                   height: 1.45,
@@ -422,6 +434,149 @@ class UpdatePromptBottomSheet extends StatelessWidget {
                   style: theme.textTheme.labelMedium?.copyWith(fontSize: 12.5),
                 ),
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Non-dismissible maintenance bottom sheet displayed when the backend sets
+/// `maintenance_mode: true` in `GET /api/app-config`.
+class MaintenanceBottomSheet extends StatelessWidget {
+  final AppUpdate appUpdate;
+  final VoidCallback onRetry;
+
+  const MaintenanceBottomSheet({
+    super.key,
+    required this.appUpdate,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final sheetBackground = isDark
+        ? colorScheme.surfaceContainerLow
+        : colorScheme.surface;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: sheetBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(
+          top: BorderSide(
+            color: colorScheme.outlineVariant.withValues(
+              alpha: isDark ? 0.55 : 0.9,
+            ),
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      Icons.construction_rounded,
+                      color: colorScheme.primary,
+                      size: 28,
+                    ),
+                  ),
+                  const Spacing.horizontal(14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            "MAINTENANCE",
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                        const Spacing.vertical(4),
+                        Text(
+                          "We'll Be Right Back",
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Spacing.vertical(14),
+              Text(
+                appUpdate.effectiveMaintenanceMessage,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 15,
+                  height: 1.45,
+                  color: colorScheme.onSurface.withValues(alpha: 0.9),
+                ),
+              ),
+              const Spacing.vertical(22),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  label: Text(
+                    "Try Again",
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

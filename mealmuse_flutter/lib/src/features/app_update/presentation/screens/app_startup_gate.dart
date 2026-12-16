@@ -1,155 +1,142 @@
-import "package:logger/logger.dart";
+import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 import "package:meal_muse/src/core/constants/constants.dart";
 import "package:meal_muse/src/core/constants/spacing.dart";
-import "package:meal_muse/src/features/app_update/domain/app_update_prompt_data.dart";
+import "package:meal_muse/src/features/app_update/domain/app_update_model.dart";
+import "package:meal_muse/src/features/app_update/presentation/providers/app_update_provider.dart";
 import "package:meal_muse/src/features/app_update/presentation/widgets/update_prompt_bottom_sheet.dart";
 
-final _logger = Logger();
-
-/// Callback signature for checking app version config on startup.
-///
-/// Return `null` (or an [AppUpdatePromptData] whose `updateType` is
-/// [AppUpdateType.none]) to proceed straight into the app.
-typedef UpdateCheckCallback = Future<AppUpdatePromptData?> Function();
-
-enum _StartupGateState { checking, ready, forcedUpdate }
-
-/// Minimal branded startup gate shown on app launch while checking app version.
+/// Minimal branded startup gate powered by Riverpod ([appUpdateProvider]).
 ///
 /// Flow:
-/// - `none` / `null` (or check error): transitions smoothly to [child].
+/// - `AsyncLoading`: shows the minimal Meal Muse startup screen with spinner.
+/// - `none` (or check error, fail-open): transitions smoothly to [child].
 /// - `optional` (`min <= current < latest`): transitions to [child] and opens
-///   the dismissible [UpdatePromptBottomSheet] over it.
+///   the dismissible [UpdatePromptBottomSheet] once.
 /// - `forced` (`current < min`): stays on the branded backdrop (without
 ///   exposing [child]) and slides up the non-dismissible
 ///   [UpdatePromptBottomSheet].
-class AppStartupGate extends StatefulWidget {
+/// - `maintenance`: stays on the branded backdrop and slides up
+///   [MaintenanceBottomSheet] with a Retry action.
+class AppStartupGate extends ConsumerStatefulWidget {
   final Widget child;
 
-  /// Hook for connecting your `GET /api/app-config` check later.
-  ///
-  /// When omitted, the gate shows a brief branded startup reveal and proceeds
-  /// directly to [child] so the app remains unaffected while in review.
-  final UpdateCheckCallback? onCheckUpdate;
-
-  /// Optional override for the "Update Now" button action.
+  /// Optional override for the "Update Now" button action (useful in tests).
   final VoidCallback? onUpdatePressed;
 
-  /// Optional static prompt data for previewing the optional or forced bottom
-  /// sheet locally without a live backend. Leave `null` in production.
-  final AppUpdatePromptData? previewPrompt;
-
-  /// Minimum time to display the branded startup screen before transitioning.
-  final Duration minimumSplashDuration;
-
-  const AppStartupGate({
-    super.key,
-    required this.child,
-    this.onCheckUpdate,
-    this.onUpdatePressed,
-    this.previewPrompt,
-    this.minimumSplashDuration = const Duration(milliseconds: 900),
-  });
+  const AppStartupGate({super.key, required this.child, this.onUpdatePressed});
 
   @override
-  State<AppStartupGate> createState() => _AppStartupGateState();
+  ConsumerState<AppStartupGate> createState() => _AppStartupGateState();
 }
 
-class _AppStartupGateState extends State<AppStartupGate> {
-  _StartupGateState _state = _StartupGateState.checking;
-  AppUpdatePromptData? _promptData;
-  bool _optionalSheetShown = false;
+class _AppStartupGateState extends ConsumerState<AppStartupGate> {
+  bool _optionalSheetQueued = false;
 
   @override
   void initState() {
     super.initState();
-    _runStartupCheck();
+    // Handle the case where appUpdateProvider already has data on initial build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = ref.read(appUpdateProvider).value;
+      if (current != null && current.shouldShowOptionalPrompt) {
+        _presentOptionalSheet(current);
+      }
+    });
   }
 
-  Future<void> _runStartupCheck() async {
-    final splashDelay = widget.minimumSplashDuration > Duration.zero
-        ? Future<void>.delayed(widget.minimumSplashDuration)
-        : Future<void>.value();
+  void _presentOptionalSheet(AppUpdateState updateState) {
+    final config = updateState.config;
+    if (config == null || _optionalSheetQueued) return;
+    _optionalSheetQueued = true;
 
-    AppUpdatePromptData? result;
-    try {
-      final checkFuture = widget.previewPrompt != null
-          ? Future<AppUpdatePromptData?>.value(widget.previewPrompt)
-          : (widget.onCheckUpdate != null
-                ? widget.onCheckUpdate!()
-                : Future<AppUpdatePromptData?>.value(null));
-
-      final results = await Future.wait<dynamic>([checkFuture, splashDelay]);
-      result = results.first as AppUpdatePromptData?;
-    } catch (e, stackTrace) {
-      // Fail open so network/API errors never lock users out of the app.
-      _logger.w(
-        "AppStartupGate: Update check failed; continuing to app.",
-        error: e,
-        stackTrace: stackTrace,
-      );
-      await splashDelay;
-    }
-
-    if (!mounted) return;
-
-    if (result != null && result.isForced) {
-      setState(() {
-        _promptData = result;
-        _state = _StartupGateState.forcedUpdate;
-      });
-      return;
-    }
-
-    setState(() {
-      _promptData = result;
-      _state = _StartupGateState.ready;
-    });
-
-    if (result != null && result.isOptional && !_optionalSheetShown) {
-      _optionalSheetShown = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showUpdatePromptBottomSheet(
+        context,
+        appUpdate: config,
+        isForced: false,
+        currentVersion: updateState.currentVersion,
+        onUpdate: widget.onUpdatePressed,
+      ).whenComplete(() {
         if (!mounted) return;
-        showUpdatePromptBottomSheet(
-          context,
-          data: result!,
-          onUpdate: widget.onUpdatePressed,
-        );
+        ref.read(appUpdateProvider.notifier).dismissOptionalPrompt();
       });
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<AppUpdateState>>(appUpdateProvider, (prev, next) {
+      final data = next.value;
+      if (data != null && data.shouldShowOptionalPrompt) {
+        _presentOptionalSheet(data);
+      }
+    });
+
+    final updateAsync = ref.watch(appUpdateProvider);
+
+    final Widget activeView = updateAsync.when(
+      loading: () => const _BrandedStartupView(
+        key: ValueKey('app_startup_checking'),
+        isChecking: true,
+      ),
+      error: (error, stackTrace) =>
+          KeyedSubtree(key: const ValueKey('app_ready'), child: widget.child),
+      data: (updateState) {
+        if (updateState.isForced && updateState.config != null) {
+          return _BrandedStartupView(
+            key: const ValueKey('app_startup_forced'),
+            isChecking: false,
+            forcedConfig: updateState.config,
+            currentVersion: updateState.currentVersion,
+            onUpdatePressed: widget.onUpdatePressed,
+          );
+        }
+
+        if (updateState.isMaintenance && updateState.config != null) {
+          return _BrandedStartupView(
+            key: const ValueKey('app_startup_maintenance'),
+            isChecking: false,
+            maintenanceConfig: updateState.config,
+            onRetryMaintenance: () =>
+                ref.read(appUpdateProvider.notifier).recheck(),
+          );
+        }
+
+        return KeyedSubtree(
+          key: const ValueKey('app_ready'),
+          child: widget.child,
+        );
+      },
+    );
+
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       switchInCurve: Curves.easeOut,
       switchOutCurve: Curves.easeIn,
-      child: _state == _StartupGateState.ready
-          ? KeyedSubtree(key: const ValueKey('app_ready'), child: widget.child)
-          : _BrandedStartupView(
-              key: const ValueKey('app_startup'),
-              isChecking: _state == _StartupGateState.checking,
-              forcedPrompt: _state == _StartupGateState.forcedUpdate
-                  ? _promptData
-                  : null,
-              onUpdatePressed: widget.onUpdatePressed,
-            ),
+      child: activeView,
     );
   }
 }
 
 class _BrandedStartupView extends StatelessWidget {
   final bool isChecking;
-  final AppUpdatePromptData? forcedPrompt;
+  final AppUpdate? forcedConfig;
+  final AppUpdate? maintenanceConfig;
+  final String currentVersion;
   final VoidCallback? onUpdatePressed;
+  final VoidCallback? onRetryMaintenance;
 
   const _BrandedStartupView({
     super.key,
     required this.isChecking,
-    this.forcedPrompt,
+    this.forcedConfig,
+    this.maintenanceConfig,
+    this.currentVersion = '',
     this.onUpdatePressed,
+    this.onRetryMaintenance,
   });
 
   @override
@@ -157,10 +144,10 @@ class _BrandedStartupView extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final hasForcedPrompt = forcedPrompt != null;
+    final hasBlockingSheet = forcedConfig != null || maintenanceConfig != null;
 
     return PopScope(
-      canPop: !hasForcedPrompt,
+      canPop: !hasBlockingSheet,
       child: Scaffold(
         backgroundColor: colorScheme.surface,
         body: Stack(
@@ -168,7 +155,7 @@ class _BrandedStartupView extends StatelessWidget {
             // Centered minimal Meal Muse branding
             SafeArea(
               child: Padding(
-                padding: EdgeInsets.only(bottom: hasForcedPrompt ? 260 : 0),
+                padding: EdgeInsets.only(bottom: hasBlockingSheet ? 260 : 0),
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -227,8 +214,8 @@ class _BrandedStartupView extends StatelessWidget {
               ),
             ),
 
-            // Non-dismissible forced update bottom sheet overlay
-            if (hasForcedPrompt) ...[
+            // Non-dismissible blocking bottom sheet (forced update or maintenance)
+            if (hasBlockingSheet) ...[
               Positioned.fill(
                 child: ColoredBox(
                   color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.35),
@@ -246,10 +233,17 @@ class _BrandedStartupView extends StatelessWidget {
                       child: child,
                     );
                   },
-                  child: UpdatePromptBottomSheet(
-                    data: forcedPrompt!,
-                    onUpdate: onUpdatePressed,
-                  ),
+                  child: forcedConfig != null
+                      ? UpdatePromptBottomSheet(
+                          appUpdate: forcedConfig!,
+                          isForced: true,
+                          currentVersion: currentVersion,
+                          onUpdate: onUpdatePressed,
+                        )
+                      : MaintenanceBottomSheet(
+                          appUpdate: maintenanceConfig!,
+                          onRetry: onRetryMaintenance ?? () {},
+                        ),
                 ),
               ),
             ],
