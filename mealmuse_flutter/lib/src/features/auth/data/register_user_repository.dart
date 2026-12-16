@@ -1,11 +1,13 @@
 import 'package:dio/dio.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
-import 'package:meal_muse/src/features/auth/application/auth_service.dart';
+import 'package:meal_muse/src/core/services/device_id_checker.dart';
 import 'package:meal_muse/src/features/auth/domain/register_user_model.dart';
 
 final dio = Dio();
 final logger = Logger();
+final box = GetStorage();
 
 class RegisterUserRepository {
   final AuthService _authService;
@@ -17,7 +19,11 @@ class RegisterUserRepository {
     try {
       final response = await dio.post(
         "$apiBaseUrl/users/register",
-        data: {"device_uuid": await _authService.getDeviceUuid()},
+        data: {
+          "device_uuid": await _authService.getDeviceUuid(),
+          "platform": box.read("platform"),
+          "app_version": box.read("app_version"),
+        },
       );
 
       if (response.statusCode == 200) {
