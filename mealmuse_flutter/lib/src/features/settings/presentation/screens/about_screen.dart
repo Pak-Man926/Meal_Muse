@@ -26,7 +26,7 @@ class AboutScreen extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  "$appName ${packageInfo.version} (${packageInfo.buildNumber})",
+                  "$appName ${packageInfo.version})",
                   style: theme.textTheme.labelMedium,
                 ),
                 Spacing.vertical(10),
