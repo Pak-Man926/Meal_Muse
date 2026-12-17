@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/features/app_update/data/app_update_repository.dart';
 import 'package:meal_muse/src/features/app_update/domain/app_update_model.dart';
 
 final _logger = Logger();
 
-/// Decision resolved from the backend [AppUpdate] config and running version.
+/// Decision resolved from the backend [AppUpdate] response.
 enum AppUpdateDecision {
   /// App is up to date (or check failed open) — proceed straight into the app.
   none,
@@ -22,27 +25,34 @@ enum AppUpdateDecision {
   maintenance,
 }
 
-/// Immutable startup update check state managed by [AppUpdateNotifier].
+/// Immutable update check state managed by [AppUpdateNotifier].
 class AppUpdateState {
   final AppUpdate? config;
   final String currentVersion;
   final AppUpdateDecision decision;
   final bool optionalPromptDismissed;
 
+  /// True when a `force_update` (HTTP 426) or `maintenance` (HTTP 503) state
+  /// arrived mid-session from another API call after startup already finished.
+  final bool triggeredMidSession;
+
   const AppUpdateState({
     this.config,
     required this.currentVersion,
     required this.decision,
     this.optionalPromptDismissed = false,
+    this.triggeredMidSession = false,
   });
 
   const AppUpdateState.upToDate({this.config, this.currentVersion = ''})
     : decision = AppUpdateDecision.none,
-      optionalPromptDismissed = false;
+      optionalPromptDismissed = false,
+      triggeredMidSession = false;
 
   bool get isForced => decision == AppUpdateDecision.forced;
   bool get isOptional => decision == AppUpdateDecision.optional;
   bool get isMaintenance => decision == AppUpdateDecision.maintenance;
+  bool get isBlocking => isForced || isMaintenance;
   bool get shouldShowOptionalPrompt =>
       isOptional && config != null && !optionalPromptDismissed;
 
@@ -51,6 +61,7 @@ class AppUpdateState {
     String? currentVersion,
     AppUpdateDecision? decision,
     bool? optionalPromptDismissed,
+    bool? triggeredMidSession,
   }) {
     return AppUpdateState(
       config: config ?? this.config,
@@ -58,6 +69,7 @@ class AppUpdateState {
       decision: decision ?? this.decision,
       optionalPromptDismissed:
           optionalPromptDismissed ?? this.optionalPromptDismissed,
+      triggeredMidSession: triggeredMidSession ?? this.triggeredMidSession,
     );
   }
 }
@@ -92,11 +104,20 @@ final currentAppVersionProvider = Provider<String>((ref) {
   }
 });
 
-/// Manages fetching `GET /api/app-config` on app start and resolving the
-/// resulting update prompt state.
+/// Manages fetching `GET /api/app-config` on app start and listening for
+/// mid-session `HTTP 426` / `HTTP 503` blocking responses from [ApiClient].
 class AppUpdateNotifier extends AsyncNotifier<AppUpdateState> {
+  StreamSubscription<AppUpdate>? _blockingSub;
+
   @override
   Future<AppUpdateState> build() async {
+    _blockingSub?.cancel();
+    _blockingSub = ApiClient.blockingStatusStream.listen(applyBlockingResponse);
+    ref.onDispose(() {
+      _blockingSub?.cancel();
+      _blockingSub = null;
+    });
+
     return _checkForUpdate();
   }
 
@@ -137,6 +158,29 @@ class AppUpdateNotifier extends AsyncNotifier<AppUpdateState> {
     }
   }
 
+  /// Applies a mid-session `HTTP 426` (`force_update`) or `HTTP 503`
+  /// (`maintenance`) response intercepted by [ApiClient].
+  void applyBlockingResponse(AppUpdate config) {
+    final currentVersion = ref.read(currentAppVersionProvider);
+    final decision = resolveAppUpdateDecision(
+      config: config,
+      currentVersion: currentVersion,
+    );
+    if (decision != AppUpdateDecision.forced &&
+        decision != AppUpdateDecision.maintenance) {
+      return;
+    }
+
+    state = AsyncData(
+      AppUpdateState(
+        config: config,
+        currentVersion: currentVersion,
+        decision: decision,
+        triggeredMidSession: true,
+      ),
+    );
+  }
+
   /// Marks the optional update prompt as dismissed for this session.
   void dismissOptionalPrompt() {
     final current = state.value;
@@ -151,43 +195,43 @@ class AppUpdateNotifier extends AsyncNotifier<AppUpdateState> {
   }
 }
 
-/// Primary Riverpod provider watched by [AppStartupGate].
+/// Primary Riverpod provider watched by [AppStartupGate] and global overlay.
 final appUpdateProvider =
     AsyncNotifierProvider<AppUpdateNotifier, AppUpdateState>(
       AppUpdateNotifier.new,
     );
 
-/// Resolves the [AppUpdateDecision] from the API's [AppUpdate] payload.
+/// Resolves the [AppUpdateDecision] from the streamlined 4-state [AppUpdate] payload.
 ///
-/// Priority:
-/// 1. Maintenance mode (`maintenanceMode == true`)
-/// 2. Explicit backend flags / `updateStatus` (`force` / `optional` / `up_to_date`)
-/// 3. Local SemVer bracket comparison fallback when `updateStatus` is `unknown`
+/// Uses a clean server-driven switch on `config.status`:
+/// - `maintenance` -> [AppUpdateDecision.maintenance]
+/// - `force_update` -> [AppUpdateDecision.forced]
+/// - `optional_update` -> [AppUpdateDecision.optional]
+/// - `up_to_date` -> [AppUpdateDecision.none]
+/// Falls back to `updateRequired` / SemVer bracket comparison only if `status` is `unknown`.
 AppUpdateDecision resolveAppUpdateDecision({
   required AppUpdate config,
   required String currentVersion,
 }) {
-  if (config.maintenanceMode) {
-    return AppUpdateDecision.maintenance;
+  switch (config.status) {
+    case AppUpdate.statusMaintenance:
+      return AppUpdateDecision.maintenance;
+    case AppUpdate.statusForceUpdate:
+      return AppUpdateDecision.forced;
+    case AppUpdate.statusOptionalUpdate:
+      return AppUpdateDecision.optional;
+    case AppUpdate.statusUpToDate:
+      return AppUpdateDecision.none;
+    default:
+      if (config.updateRequired) {
+        return AppUpdateDecision.forced;
+      }
+      return resolveVersionBracket(
+        currentVersion: currentVersion,
+        minSupportedVersion: config.minSupportedVersion ?? '',
+        latestVersion: config.latestVersion ?? '',
+      );
   }
-
-  final status = config.updateStatus.toLowerCase().trim();
-  if (config.forceUpdate || status == 'force') {
-    return AppUpdateDecision.forced;
-  }
-  if (config.optionalUpdate || status == 'optional') {
-    return AppUpdateDecision.optional;
-  }
-  if (status == 'up_to_date') {
-    return AppUpdateDecision.none;
-  }
-
-  // Fallback: compare currentVersion locally against minSupportedVersion & latestVersion
-  return resolveVersionBracket(
-    currentVersion: currentVersion,
-    minSupportedVersion: config.minSupportedVersion,
-    latestVersion: config.latestVersion,
-  );
 }
 
 /// Normalizes SemVer strings such as `v1.0.2+3` -> `1.0.2`.
@@ -225,10 +269,7 @@ int compareSemVer(String a, String b) {
   return 0;
 }
 
-/// Computes update requirement using the backend's bracket rules:
-/// - `current < minSupported` -> [AppUpdateDecision.forced]
-/// - `minSupported <= current < latest` -> [AppUpdateDecision.optional]
-/// - `current >= latest` -> [AppUpdateDecision.none]
+/// Local SemVer bracket fallback used only if the server returns `status: "unknown"`.
 AppUpdateDecision resolveVersionBracket({
   required String currentVersion,
   required String minSupportedVersion,
@@ -250,35 +291,33 @@ AppUpdateDecision resolveVersionBracket({
   return AppUpdateDecision.none;
 }
 
-/// Presentation helpers on [AppUpdate] so widgets stay clean without modifying
-/// the generated JSON data model.
+/// Presentation helpers on [AppUpdate].
 extension AppUpdatePresentationX on AppUpdate {
-  String get normalizedLatestVersion =>
-      normalizeSemVer(latestVersion) ?? latestVersion.trim();
+  String get normalizedLatestVersion {
+    final raw = latestVersion ?? '';
+    return normalizeSemVer(raw) ?? raw.trim();
+  }
 
   String effectiveMessage({required bool isForced}) {
+    final msg = message?.trim() ?? '';
+    if (msg.isNotEmpty) return msg;
+
     if (isForced) {
-      final msg = forceUpdateMessage.trim();
-      return msg.isNotEmpty
-          ? msg
-          : 'A critical update is required to keep using Meal Muse. Please update to the latest version to continue.';
+      return 'A critical update is required to keep using Meal Muse. Please update to the latest version to continue.';
     }
-    final msg = optionalUpdateMessage.trim();
-    return msg.isNotEmpty
-        ? msg
-        : 'A fresher version of Meal Muse is available with improvements and new touches for your kitchen.';
+    return 'A fresher version of Meal Muse is available with improvements and new touches for your kitchen.';
   }
 
   String get effectiveMaintenanceMessage {
-    final msg = maintenanceMessage?.toString().trim() ?? '';
+    final msg = message?.trim() ?? '';
     return msg.isNotEmpty
         ? msg
-        : 'Meal Muse is currently undergoing maintenance. Please check back shortly.';
+        : 'Meal Muse is currently undergoing scheduled maintenance. Please check back shortly.';
   }
 
   /// Splits multiline release notes from the backend into clean displayable items.
   List<String> get parsedReleaseNotes {
-    final raw = releaseNotes.trim();
+    final raw = releaseNotes?.trim() ?? '';
     if (raw.isEmpty) return const [];
 
     return raw
