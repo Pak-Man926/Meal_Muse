@@ -78,7 +78,7 @@ class UpdatePromptBottomSheet extends StatelessWidget {
       return;
     }
 
-    final rawUrl = appUpdate.storeUrl.trim();
+    final rawUrl = appUpdate.storeUrl?.trim() ?? '';
     if (rawUrl.isEmpty) {
       _logger.w("UpdatePromptBottomSheet: No store_url provided.");
       return;
