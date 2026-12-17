@@ -168,13 +168,13 @@ class _BrandedStartupView extends StatelessWidget {
                         width: 96,
                         height: 96,
                         decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(
-                            alpha: isDark ? 0.16 : 0.1,
-                          ),
+                          // color: colorScheme.primary.withValues(
+                          //   alpha: isDark ? 0.16 : 0.1,
+                          // ),
                           borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: colorScheme.primary.withValues(alpha: 0.2),
-                          ),
+                          // border: Border.all(
+                          //   //color: colorScheme.primary.withValues(alpha: 0.2),
+                          // ),
                         ),
                         child: Center(
                           child: Image.asset(
