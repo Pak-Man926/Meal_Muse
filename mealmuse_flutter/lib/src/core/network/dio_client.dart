@@ -103,10 +103,7 @@ class ApiClient {
       return AppUpdate.fromJson(map);
     }
 
-    return AppUpdate(
-      status: fallbackStatus,
-      updateRequired: statusCode == 426,
-    );
+    return AppUpdate(status: fallbackStatus, updateRequired: statusCode == 426);
   }
 
   static String? _readPlatform() {

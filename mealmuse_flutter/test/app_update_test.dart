@@ -50,10 +50,7 @@ Widget _wrapWithApp(
 }) {
   return ProviderScope(
     overrides: overrides.cast(),
-    child: MaterialApp(
-      theme: theme ?? AppTheme.saffronLightTheme,
-      home: child,
-    ),
+    child: MaterialApp(theme: theme ?? AppTheme.saffronLightTheme, home: child),
   );
 }
 
@@ -149,195 +146,219 @@ void main() {
       );
     });
 
-    test('falls back to local SemVer bracket when backend status is unknown', () {
-      final rawConfig = AppUpdate.fromJson({
-        'status': 'unknown',
-        'min_supported_version': '1.1.0',
-        'latest_version': '1.2.0',
-        'force_update_message': 'Required update.',
-        'optional_update_message': 'Optional update.',
-      });
+    test(
+      'falls back to local SemVer bracket when backend status is unknown',
+      () {
+        final rawConfig = AppUpdate.fromJson({
+          'status': 'unknown',
+          'min_supported_version': '1.1.0',
+          'latest_version': '1.2.0',
+          'force_update_message': 'Required update.',
+          'optional_update_message': 'Optional update.',
+        });
 
-      expect(
-        resolveAppUpdateDecision(config: rawConfig, currentVersion: '1.0.2+3'),
-        AppUpdateDecision.forced,
-      );
-      expect(
-        resolveAppUpdateDecision(config: rawConfig, currentVersion: '1.1.5'),
-        AppUpdateDecision.optional,
-      );
-      // App in store review newer than latest_version
-      expect(
-        resolveAppUpdateDecision(config: rawConfig, currentVersion: '1.3.0+10'),
-        AppUpdateDecision.none,
-      );
-    });
+        expect(
+          resolveAppUpdateDecision(
+            config: rawConfig,
+            currentVersion: '1.0.2+3',
+          ),
+          AppUpdateDecision.forced,
+        );
+        expect(
+          resolveAppUpdateDecision(config: rawConfig, currentVersion: '1.1.5'),
+          AppUpdateDecision.optional,
+        );
+        // App in store review newer than latest_version
+        expect(
+          resolveAppUpdateDecision(
+            config: rawConfig,
+            currentVersion: '1.3.0+10',
+          ),
+          AppUpdateDecision.none,
+        );
+      },
+    );
   });
 
   group('ApiClient global Dio interceptor', () {
-    test('attaches X-Platform and X-App-Version headers automatically', () async {
-      final adapter = _StubHttpAdapter(
-        (options) => ResponseBody.fromString(
-          jsonEncode({'ok': true}),
-          200,
-          headers: {
-            Headers.contentTypeHeader: [Headers.jsonContentType],
-          },
-        ),
-      );
+    test(
+      'attaches X-Platform and X-App-Version headers automatically',
+      () async {
+        final adapter = _StubHttpAdapter(
+          (options) => ResponseBody.fromString(
+            jsonEncode({'ok': true}),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          ),
+        );
 
-      final dio = ApiClient.createDio(
-        platformReader: () => 'android',
-        versionReader: () => '1.0.2',
-      )..httpClientAdapter = adapter;
+        final dio = ApiClient.createDio(
+          platformReader: () => 'android',
+          versionReader: () => '1.0.2',
+        )..httpClientAdapter = adapter;
 
-      await dio.get(
-        'https://example.test/api/categories',
-        options: Options(headers: {'X-Device-ID': 'dev-123'}),
-      );
+        await dio.get(
+          'https://example.test/api/categories',
+          options: Options(headers: {'X-Device-ID': 'dev-123'}),
+        );
 
-      expect(adapter.lastRequest?.headers['X-Platform'], 'android');
-      expect(adapter.lastRequest?.headers['X-App-Version'], '1.0.2');
-      expect(adapter.lastRequest?.headers['X-Device-ID'], 'dev-123');
-    });
+        expect(adapter.lastRequest?.headers['X-Platform'], 'android');
+        expect(adapter.lastRequest?.headers['X-App-Version'], '1.0.2');
+        expect(adapter.lastRequest?.headers['X-Device-ID'], 'dev-123');
+      },
+    );
 
-    test('intercepts HTTP 426 and HTTP 503 and emits parsed AppUpdate payloads', () async {
-      final captured = <AppUpdate>[];
-      var statusCodeToReturn = 426;
-      Map<String, dynamic> bodyToReturn = {
-        'status': 'force_update',
-        'update_required': true,
-        'min_supported_version': '1.2.0',
-        'latest_version': '1.5.0',
-        'message': 'Upgrade required via 426.',
-        'store_url':
-            'https://play.google.com/store/apps/details?id=com.mealmuse.app',
-      };
+    test(
+      'intercepts HTTP 426 and HTTP 503 and emits parsed AppUpdate payloads',
+      () async {
+        final captured = <AppUpdate>[];
+        var statusCodeToReturn = 426;
+        Map<String, dynamic> bodyToReturn = {
+          'status': 'force_update',
+          'update_required': true,
+          'min_supported_version': '1.2.0',
+          'latest_version': '1.5.0',
+          'message': 'Upgrade required via 426.',
+          'store_url':
+              'https://play.google.com/store/apps/details?id=com.mealmuse.app',
+        };
 
-      final adapter = _StubHttpAdapter(
-        (options) => ResponseBody.fromString(
-          jsonEncode(bodyToReturn),
-          statusCodeToReturn,
-          headers: {
-            Headers.contentTypeHeader: [Headers.jsonContentType],
-          },
-        ),
-      );
+        final adapter = _StubHttpAdapter(
+          (options) => ResponseBody.fromString(
+            jsonEncode(bodyToReturn),
+            statusCodeToReturn,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          ),
+        );
 
-      final dio = ApiClient.createDio(
-        platformReader: () => 'android',
-        versionReader: () => '1.0.2',
-        onBlockingStatus: captured.add,
-      )..httpClientAdapter = adapter;
+        final dio = ApiClient.createDio(
+          platformReader: () => 'android',
+          versionReader: () => '1.0.2',
+          onBlockingStatus: captured.add,
+        )..httpClientAdapter = adapter;
 
-      await expectLater(
-        dio.get('https://example.test/api/categories'),
-        throwsA(isA<DioException>()),
-      );
+        await expectLater(
+          dio.get('https://example.test/api/categories'),
+          throwsA(isA<DioException>()),
+        );
 
-      expect(captured, hasLength(1));
-      expect(captured.first.status, AppUpdate.statusForceUpdate);
-      expect(captured.first.updateRequired, isTrue);
-      expect(captured.first.message, 'Upgrade required via 426.');
+        expect(captured, hasLength(1));
+        expect(captured.first.status, AppUpdate.statusForceUpdate);
+        expect(captured.first.updateRequired, isTrue);
+        expect(captured.first.message, 'Upgrade required via 426.');
 
-      statusCodeToReturn = 503;
-      bodyToReturn = {
-        'status': 'maintenance',
-        'update_required': false,
-        'message': 'Down for kitchen upgrades.',
-      };
+        statusCodeToReturn = 503;
+        bodyToReturn = {
+          'status': 'maintenance',
+          'update_required': false,
+          'message': 'Down for kitchen upgrades.',
+        };
 
-      await expectLater(
-        dio.get('https://example.test/api/categories'),
-        throwsA(isA<DioException>()),
-      );
+        await expectLater(
+          dio.get('https://example.test/api/categories'),
+          throwsA(isA<DioException>()),
+        );
 
-      expect(captured, hasLength(2));
-      expect(captured.last.status, AppUpdate.statusMaintenance);
-      expect(captured.last.message, 'Down for kitchen upgrades.');
-    });
+        expect(captured, hasLength(2));
+        expect(captured.last.status, AppUpdate.statusMaintenance);
+        expect(captured.last.message, 'Down for kitchen upgrades.');
+      },
+    );
   });
 
   group('UpdatePromptBottomSheet UI', () {
-    testWidgets('optional sheet shows release notes, Update Now, and Maybe Later', (tester) async {
-      var updated = false;
-      var dismissed = false;
+    testWidgets(
+      'optional sheet shows release notes, Update Now, and Maybe Later',
+      (tester) async {
+        var updated = false;
+        var dismissed = false;
 
-      const config = AppUpdate(
-        status: AppUpdate.statusOptionalUpdate,
-        updateRequired: false,
-        latestVersion: '1.1.0',
-        message: 'A new update is ready for you.',
-        releaseNotes: '- Faster meal scheduling\n- Improved dark mode',
-        storeUrl:
-            'https://play.google.com/store/apps/details?id=com.mealmuse.app',
-      );
+        const config = AppUpdate(
+          status: AppUpdate.statusOptionalUpdate,
+          updateRequired: false,
+          latestVersion: '1.1.0',
+          message: 'A new update is ready for you.',
+          releaseNotes: '- Faster meal scheduling\n- Improved dark mode',
+          storeUrl:
+              'https://play.google.com/store/apps/details?id=com.mealmuse.app',
+        );
 
-      await tester.pumpWidget(
-        _wrapWithApp(
-          Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: UpdatePromptBottomSheet(
-                appUpdate: config,
-                isForced: false,
-                currentVersion: '1.0.2',
-                onUpdate: () => updated = true,
-                onLater: () => dismissed = true,
+        await tester.pumpWidget(
+          _wrapWithApp(
+            Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: UpdatePromptBottomSheet(
+                  appUpdate: config,
+                  isForced: false,
+                  currentVersion: '1.0.2',
+                  onUpdate: () => updated = true,
+                  onLater: () => dismissed = true,
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Update Available'), findsOneWidget);
-      expect(find.text('v1.0.2'), findsOneWidget);
-      expect(find.text('v1.1.0'), findsOneWidget);
-      expect(find.text('A new update is ready for you.'), findsOneWidget);
-      expect(find.text("What's New"), findsOneWidget);
-      expect(find.text('Faster meal scheduling'), findsOneWidget);
-      expect(find.text('Improved dark mode'), findsOneWidget);
-      expect(find.text('Update Now'), findsOneWidget);
-      expect(find.text('Maybe Later'), findsOneWidget);
+        expect(find.text('Update Available'), findsOneWidget);
+        expect(find.text('v1.0.2'), findsOneWidget);
+        expect(find.text('v1.1.0'), findsOneWidget);
+        expect(find.text('A new update is ready for you.'), findsOneWidget);
+        expect(find.text("What's New"), findsOneWidget);
+        expect(find.text('Faster meal scheduling'), findsOneWidget);
+        expect(find.text('Improved dark mode'), findsOneWidget);
+        expect(find.text('Update Now'), findsOneWidget);
+        expect(find.text('Maybe Later'), findsOneWidget);
 
-      await tester.tap(find.text('Update Now'));
-      expect(updated, isTrue);
+        await tester.tap(find.text('Update Now'));
+        expect(updated, isTrue);
 
-      await tester.tap(find.text('Maybe Later'));
-      expect(dismissed, isTrue);
-    });
+        await tester.tap(find.text('Maybe Later'));
+        expect(dismissed, isTrue);
+      },
+    );
 
-    testWidgets('forced sheet hides Maybe Later and omits What\'s New when release notes are null', (tester) async {
-      const config = AppUpdate(
-        status: AppUpdate.statusForceUpdate,
-        updateRequired: true,
-        minSupportedVersion: '1.0.0',
-        latestVersion: '1.1.0',
-        message: 'This version is no longer supported.',
-      );
+    testWidgets(
+      'forced sheet hides Maybe Later and omits What\'s New when release notes are null',
+      (tester) async {
+        const config = AppUpdate(
+          status: AppUpdate.statusForceUpdate,
+          updateRequired: true,
+          minSupportedVersion: '1.0.0',
+          latestVersion: '1.1.0',
+          message: 'This version is no longer supported.',
+        );
 
-      await tester.pumpWidget(
-        _wrapWithApp(
-          const Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: UpdatePromptBottomSheet(
-                appUpdate: config,
-                isForced: true,
-                currentVersion: '0.9.0',
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: UpdatePromptBottomSheet(
+                  appUpdate: config,
+                  isForced: true,
+                  currentVersion: '0.9.0',
+                ),
               ),
             ),
+            theme: AppTheme.saffronDarkTheme,
           ),
-          theme: AppTheme.saffronDarkTheme,
-        ),
-      );
+        );
 
-      expect(find.text('Update Required'), findsOneWidget);
-      expect(find.text('This version is no longer supported.'), findsOneWidget);
-      expect(find.text("What's New"), findsNothing);
-      expect(find.text('Update Now'), findsOneWidget);
-      expect(find.text('Maybe Later'), findsNothing);
-    });
+        expect(find.text('Update Required'), findsOneWidget);
+        expect(
+          find.text('This version is no longer supported.'),
+          findsOneWidget,
+        );
+        expect(find.text("What's New"), findsNothing);
+        expect(find.text('Update Now'), findsOneWidget);
+        expect(find.text('Maybe Later'), findsNothing);
+      },
+    );
   });
 
   group('AppStartupGate & GlobalAppUpdateObserver Riverpod flows', () {
@@ -368,7 +389,9 @@ void main() {
       expect(find.text('Update Required'), findsNothing);
     });
 
-    testWidgets('shows dismissible optional bottom sheet over child app', (tester) async {
+    testWidgets('shows dismissible optional bottom sheet over child app', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _wrapWithApp(
           const AppStartupGate(
@@ -403,125 +426,141 @@ void main() {
       expect(find.text('Dashboard Home'), findsOneWidget);
     });
 
-    testWidgets('blocks access to child and shows non-dismissible sheet on force_update', (tester) async {
-      await tester.pumpWidget(
-        _wrapWithApp(
-          const AppStartupGate(
-            child: Scaffold(body: Center(child: Text('Dashboard Home'))),
-          ),
-          overrides: [
-            startupSplashMinDurationProvider.overrideWithValue(Duration.zero),
-            currentAppVersionProvider.overrideWithValue('0.9.5'),
-            appUpdateRepositoryProvider.overrideWithValue(
-              _FakeAppUpdateRepository(
-                () async => const AppUpdate(
-                  status: AppUpdate.statusForceUpdate,
-                  updateRequired: true,
-                  minSupportedVersion: '1.0.0',
-                  latestVersion: '1.1.0',
-                  message: 'Please update to continue.',
-                  releaseNotes: '- Required security update',
+    testWidgets(
+      'blocks access to child and shows non-dismissible sheet on force_update',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const AppStartupGate(
+              child: Scaffold(body: Center(child: Text('Dashboard Home'))),
+            ),
+            overrides: [
+              startupSplashMinDurationProvider.overrideWithValue(Duration.zero),
+              currentAppVersionProvider.overrideWithValue('0.9.5'),
+              appUpdateRepositoryProvider.overrideWithValue(
+                _FakeAppUpdateRepository(
+                  () async => const AppUpdate(
+                    status: AppUpdate.statusForceUpdate,
+                    updateRequired: true,
+                    minSupportedVersion: '1.0.0',
+                    latestVersion: '1.1.0',
+                    message: 'Please update to continue.',
+                    releaseNotes: '- Required security update',
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      );
-
-      await tester.pumpAndSettle();
-      expect(find.text('Dashboard Home'), findsNothing);
-      expect(find.text('Update Required'), findsOneWidget);
-      expect(find.text('Required security update'), findsOneWidget);
-      expect(find.text('Maybe Later'), findsNothing);
-    });
-
-    testWidgets('shows maintenance bottom sheet and allows retry to enter app', (tester) async {
-      var callCount = 0;
-
-      await tester.pumpWidget(
-        _wrapWithApp(
-          const AppStartupGate(
-            child: Scaffold(body: Center(child: Text('Dashboard Home'))),
+            ],
           ),
-          overrides: [
-            startupSplashMinDurationProvider.overrideWithValue(Duration.zero),
-            currentAppVersionProvider.overrideWithValue('1.1.0'),
-            appUpdateRepositoryProvider.overrideWithValue(
-              _FakeAppUpdateRepository(() async {
-                callCount++;
-                if (callCount == 1) {
+        );
+
+        await tester.pumpAndSettle();
+        expect(find.text('Dashboard Home'), findsNothing);
+        expect(find.text('Update Required'), findsOneWidget);
+        expect(find.text('Required security update'), findsOneWidget);
+        expect(find.text('Maybe Later'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'shows maintenance bottom sheet and allows retry to enter app',
+      (tester) async {
+        var callCount = 0;
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const AppStartupGate(
+              child: Scaffold(body: Center(child: Text('Dashboard Home'))),
+            ),
+            overrides: [
+              startupSplashMinDurationProvider.overrideWithValue(Duration.zero),
+              currentAppVersionProvider.overrideWithValue('1.1.0'),
+              appUpdateRepositoryProvider.overrideWithValue(
+                _FakeAppUpdateRepository(() async {
+                  callCount++;
+                  if (callCount == 1) {
+                    return const AppUpdate(
+                      status: AppUpdate.statusMaintenance,
+                      updateRequired: false,
+                      message: 'Quick kitchen upgrades underway.',
+                    );
+                  }
                   return const AppUpdate(
-                    status: AppUpdate.statusMaintenance,
+                    status: AppUpdate.statusUpToDate,
                     updateRequired: false,
-                    message: 'Quick kitchen upgrades underway.',
                   );
-                }
-                return const AppUpdate(
-                  status: AppUpdate.statusUpToDate,
-                  updateRequired: false,
-                );
-              }),
-            ),
-          ],
-        ),
-      );
-
-      await tester.pumpAndSettle();
-      expect(find.text('Dashboard Home'), findsNothing);
-      expect(find.text("We'll Be Right Back"), findsOneWidget);
-      expect(find.text('Quick kitchen upgrades underway.'), findsOneWidget);
-
-      await tester.tap(find.text('Try Again'));
-      await tester.pumpAndSettle();
-      expect(find.text('Dashboard Home'), findsOneWidget);
-      expect(callCount, 2);
-    });
-
-    testWidgets('GlobalAppUpdateObserver surfaces mid-session HTTP 426 blocking sheet', (tester) async {
-      await tester.pumpWidget(
-        _wrapWithApp(
-          const GlobalAppUpdateObserver(
-            child: AppStartupGate(
-              child: Scaffold(body: Center(child: Text('Active Recipe Screen'))),
-            ),
+                }),
+              ),
+            ],
           ),
-          overrides: [
-            startupSplashMinDurationProvider.overrideWithValue(Duration.zero),
-            currentAppVersionProvider.overrideWithValue('1.0.2'),
-            appUpdateRepositoryProvider.overrideWithValue(
-              _FakeAppUpdateRepository(
-                () async => const AppUpdate(
-                  status: AppUpdate.statusUpToDate,
-                  updateRequired: false,
+        );
+
+        await tester.pumpAndSettle();
+        expect(find.text('Dashboard Home'), findsNothing);
+        expect(find.text("We'll Be Right Back"), findsOneWidget);
+        expect(find.text('Quick kitchen upgrades underway.'), findsOneWidget);
+
+        await tester.tap(find.text('Try Again'));
+        await tester.pumpAndSettle();
+        expect(find.text('Dashboard Home'), findsOneWidget);
+        expect(callCount, 2);
+      },
+    );
+
+    testWidgets(
+      'GlobalAppUpdateObserver surfaces mid-session HTTP 426 blocking sheet',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const GlobalAppUpdateObserver(
+              child: AppStartupGate(
+                child: Scaffold(
+                  body: Center(child: Text('Active Recipe Screen')),
                 ),
               ),
             ),
-          ],
-        ),
-      );
+            overrides: [
+              startupSplashMinDurationProvider.overrideWithValue(Duration.zero),
+              currentAppVersionProvider.overrideWithValue('1.0.2'),
+              appUpdateRepositoryProvider.overrideWithValue(
+                _FakeAppUpdateRepository(
+                  () async => const AppUpdate(
+                    status: AppUpdate.statusUpToDate,
+                    updateRequired: false,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
 
-      await tester.pumpAndSettle();
-      expect(find.text('Active Recipe Screen'), findsOneWidget);
-      expect(find.text('Update Required'), findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.text('Active Recipe Screen'), findsOneWidget);
+        expect(find.text('Update Required'), findsNothing);
 
-      // Simulate a mid-session HTTP 426 emitted by ApiClient interceptor
-      ApiClient.emitBlockingStatus(
-        const AppUpdate(
-          status: AppUpdate.statusForceUpdate,
-          updateRequired: true,
-          minSupportedVersion: '1.1.0',
-          latestVersion: '1.2.0',
-          message: 'Please update Meal Muse to continue.',
-        ),
-      );
+        // Simulate a mid-session HTTP 426 emitted by ApiClient interceptor
+        ApiClient.emitBlockingStatus(
+          const AppUpdate(
+            status: AppUpdate.statusForceUpdate,
+            updateRequired: true,
+            minSupportedVersion: '1.1.0',
+            latestVersion: '1.2.0',
+            message: 'Please update Meal Muse to continue.',
+          ),
+        );
 
-      await tester.pumpAndSettle();
-      expect(find.text('Update Required'), findsOneWidget);
-      expect(find.text('Please update Meal Muse to continue.'), findsOneWidget);
-      expect(find.text('Maybe Later'), findsNothing);
-    });
+        await tester.pumpAndSettle();
+        expect(find.text('Update Required'), findsOneWidget);
+        expect(
+          find.text('Please update Meal Muse to continue.'),
+          findsOneWidget,
+        );
+        expect(find.text('Maybe Later'), findsNothing);
+      },
+    );
 
-    testWidgets('fails open and loads child if repository throws', (tester) async {
+    testWidgets('fails open and loads child if repository throws', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _wrapWithApp(
           const AppStartupGate(

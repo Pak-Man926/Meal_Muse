@@ -19,10 +19,7 @@ class AppUpdateRepository {
     try {
       final response = await _dio.get(
         "$apiBaseUrl/app-config",
-        queryParameters: {
-          "platform": ?devicePlatform,
-          "version": ?appVersion,
-        },
+        queryParameters: {"platform": ?devicePlatform, "version": ?appVersion},
         options: Options(
           headers: {
             "X-Platform": ?devicePlatform,
