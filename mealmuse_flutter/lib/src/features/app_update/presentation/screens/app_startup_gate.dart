@@ -85,7 +85,9 @@ class _AppStartupGateState extends ConsumerState<AppStartupGate> {
       error: (error, stackTrace) =>
           KeyedSubtree(key: const ValueKey('app_ready'), child: widget.child),
       data: (updateState) {
-        if (updateState.isForced && updateState.config != null) {
+        if (!updateState.triggeredMidSession &&
+            updateState.isForced &&
+            updateState.config != null) {
           return _BrandedStartupView(
             key: const ValueKey('app_startup_forced'),
             isChecking: false,
@@ -95,7 +97,9 @@ class _AppStartupGateState extends ConsumerState<AppStartupGate> {
           );
         }
 
-        if (updateState.isMaintenance && updateState.config != null) {
+        if (!updateState.triggeredMidSession &&
+            updateState.isMaintenance &&
+            updateState.config != null) {
           return _BrandedStartupView(
             key: const ValueKey('app_startup_maintenance'),
             isChecking: false,
