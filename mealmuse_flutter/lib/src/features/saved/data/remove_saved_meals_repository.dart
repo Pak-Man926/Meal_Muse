@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/features/saved/domain/remove_saved_meals_model.dart';
 
-final dio = Dio();
 final logger = Logger();
 final box = GetStorage();
 
@@ -20,7 +20,7 @@ class RemoveSavedMealsRepository {
     }
 
     try {
-      final response = await dio.delete(
+      final response = await apiDio.delete(
         "$apiBaseUrl/users/$userId/favourites/$recipeId",
         options: Options(headers: {"X-Device-ID": deviceUuid}),
       );

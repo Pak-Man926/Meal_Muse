@@ -1,11 +1,10 @@
-import 'package:dio/dio.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/core/services/device_id_checker.dart';
 import 'package:meal_muse/src/features/auth/domain/register_user_model.dart';
 
-final dio = Dio();
 final logger = Logger();
 final box = GetStorage();
 
@@ -17,7 +16,7 @@ class RegisterUserRepository {
 
   Future<RegisterUser> registerUser() async {
     try {
-      final response = await dio.post(
+      final response = await apiDio.post(
         "$apiBaseUrl/users/register",
         data: {
           "device_uuid": await _authService.getDeviceUuid(),

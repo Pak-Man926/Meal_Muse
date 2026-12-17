@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/features/schedule/domain/get_schedule_model.dart';
 
-final dio = Dio();
 final logger = Logger();
 final box = GetStorage();
 
@@ -18,7 +18,7 @@ class GetScheduleRepository {
         logger.e("User ID or Device UUID not found in storage.");
         throw Exception("User ID or Device UUID not found in storage.");
       }
-      var response = await dio.get(
+      var response = await apiDio.get(
         "$apiBaseUrl/users/$userId/schedule",
         options: Options(headers: {"X-Device-ID": deviceUuid}),
         queryParameters: {"day": day},

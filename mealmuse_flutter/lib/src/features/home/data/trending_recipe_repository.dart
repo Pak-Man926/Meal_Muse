@@ -1,17 +1,16 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/features/home/domain/trending_recipe_model.dart';
 
-final dio = Dio();
 final logger = Logger();
 
 class TrendingRecipesRequest {
   // 1. Changed return type to a single TrendingRecipes object
   Future<TrendingRecipes> getTrendingRecipes() async {
     try {
-      final response = await dio.get("$apiBaseUrl/recipes/trending");
+      final response = await apiDio.get("$apiBaseUrl/recipes/trending");
 
       if (response.statusCode == 200) {
         // Log the count so you know the call succeeded without printing the massive JSON

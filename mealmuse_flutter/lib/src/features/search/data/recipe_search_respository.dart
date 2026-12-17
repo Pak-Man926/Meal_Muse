@@ -1,15 +1,14 @@
-import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/features/search/domain/recipe_search_model.dart';
 
-final dio = Dio();
 final logger = Logger();
 
 class RecipeSearchRepository {
   Future<RecipeSearch> searchRecipes(String query) async {
     try {
-      final response = await dio.get(
+      final response = await apiDio.get(
         "$apiBaseUrl/recipes?search=$query",
         queryParameters: {"search": query},
       );

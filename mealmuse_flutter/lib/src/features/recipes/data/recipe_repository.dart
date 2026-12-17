@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/features/recipes/domain/recipe_model.dart';
 
-final dio = Dio();
 final logger = Logger();
 final box = GetStorage();
 
@@ -17,7 +17,7 @@ class RecipeRepository {
       throw Exception("Device UUID not found in storage.");
     }
     try {
-      final response = await dio.get(
+      final response = await apiDio.get(
         "$apiBaseUrl/recipes/$id",
         options: Options(headers: {"X-Device-ID": deviceUuid}),
       );
