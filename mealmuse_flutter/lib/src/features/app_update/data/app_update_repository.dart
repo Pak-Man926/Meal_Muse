@@ -2,27 +2,31 @@ import 'package:dio/dio.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:logger/logger.dart';
 import 'package:meal_muse/src/core/constants/constants.dart';
+import 'package:meal_muse/src/core/network/dio_client.dart';
 import 'package:meal_muse/src/features/app_update/domain/app_update_model.dart';
 
-final dio = Dio();
 final logger = Logger();
 final box = GetStorage();
 
 class AppUpdateRepository {
+  final Dio _dio;
+
+  AppUpdateRepository({Dio? dio}) : _dio = dio ?? apiDio;
+
   Future<AppUpdate> getAppConfig() async {
-    var devicePlatform = box.read("platform");
-    var appVersion = box.read("app_version");
+    final devicePlatform = box.read("platform");
+    final appVersion = box.read("app_version");
     try {
-      final response = await dio.get(
+      final response = await _dio.get(
         "$apiBaseUrl/app-config",
         queryParameters: {
-          if (devicePlatform != null) "platform": devicePlatform,
-          if (appVersion != null) "version": appVersion,
+          "platform": ?devicePlatform,
+          "version": ?appVersion,
         },
         options: Options(
           headers: {
-            if (devicePlatform != null) "X-Platform": devicePlatform,
-            if (appVersion != null) "X-App-Version": appVersion,
+            "X-Platform": ?devicePlatform,
+            "X-App-Version": ?appVersion,
           },
         ),
       );
